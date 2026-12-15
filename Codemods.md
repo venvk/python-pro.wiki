@@ -1,178 +1,181 @@
+[Home](Home) / Codemods · [Installation](Installation)
+
 # Codemods
 
-<img src="assets/codemods.svg" alt="Codemods.apply and CodemodEngine.apply_all" width="100%">
+`fix` edits the file in place. The examples below isolate each transformation so you can see which lines it changes. Ruff and Black can make further edits.
 
-Codemods are deterministic AST edits. Each one is applied only when the result still parses, and running it twice changes nothing.
-
-Two entry points apply different sets:
-
-- `python -m cli fix` and the edit hooks call `Codemods.apply`: shebang, path comment, future annotations, `__slots__`, `-> None` on `__init__`, bare `except`, `try/except/pass`, `contextlib.suppress`, type annotations and `if/elif` to `match/case`.
-- The MCP `auto_refactor` tool calls `CodemodEngine.apply_all`: unused imports, import order, future annotations, `__slots__`, bare `except`, `isinstance` chains, `try/except/pass`, mutable defaults and pyupgrade.
-
-`__slots__` insertion runs only with `PYTHON_PRO_ADD_SLOTS=1`, and dataclasses, classes with decorators, bases or keywords, and nested classes are skipped.
-
-## Shebang
-
-Adds `#!/usr/bin/env python3` when the file does not start with `#!`.
-
-## Path comment
-
-Adds `# <file name>` after the shebang when the first lines do not already name the file.
-
-```python
-#!/usr/bin/env python3
-# m.py
+```mermaid
+flowchart LR
+    A[Headers] --> B[Classes] --> C[Exceptions] --> D[Types and dispatch]
 ```
 
-## Future annotations
+## File headers
 
-Inserts `from __future__ import annotations` after the shebang, encoding line and module docstring when the import is missing.
+The first three steps add a Python interpreter line, the file name and postponed annotations. Here is the combined change for `demo.py`.
 
-```python
-def greet(name: str | None) -> str:
-    return f"Hello, {name}"
+```diff
++#!/usr/bin/env python3
++# demo.py
++from __future__ import annotations
++
+ limit: int = 3
 ```
 
-## Slots
+## Classes
 
-Computes `__slots__` from the attributes a class assigns to `self` and inserts it at the top of the class body.
+### Declare instance attributes
 
-```python
-class User:
-    __slots__: tuple[str, ...] = ('name', 'age')
+For a class with at least two methods, the pass collects assignments to `self` in `__init__`. It skips dataclasses and classes that already define `__slots__`. Check for attributes assigned outside the constructor before accepting this change.
 
-    def __init__(self) -> None:
-        self.name = ""
-        self.age = 0
+```diff
+ class Point:
++    __slots__: tuple[str, ...] = ('x',)
+     def __init__(self, x: int) -> None:
+         self.x = x
+
+     def read(self) -> int:
+         return self.x
 ```
 
-## Return None
+### Annotate the constructor
 
-Adds `-> None` to `__init__` methods without a return annotation.
+The return annotation makes the constructor contract explicit.
 
-```python
-def __init__(self) -> None:
-    self.x = 1
+```diff
+-def __init__(self, x: int):
++def __init__(self, x: int) -> None:
+     self.x = x
 ```
 
-## Bare except
+## Exceptions
 
-Replaces `except:` with `except Exception:`.
+### Narrow a bare handler
 
-```python
-try:
-    risky()
-except Exception:
-    pass
+`KeyboardInterrupt` and `SystemExit` now propagate. Check whether the original handler performed cleanup that needs to run on every exit.
+
+```diff
+ try:
+     read()
+-except:
++except Exception:
+     log_failure()
+     raise
 ```
 
-## Try, except and pass
+### Suppress a bare exception in isolation
 
-Replaces a handler that only passes with `contextlib.suppress`.
+This helper only matches a bare `except:` with a single `pass`. In the normal `fix` sequence, the preceding step has already narrowed that handler. An explicit `except FileNotFoundError:` also stays unchanged.
 
-```python
-from contextlib import suppress
-
-with suppress(ValueError):
-    risky()
+```diff
+-try:
++from contextlib import suppress
++with suppress(Exception):
+     path.unlink()
+-except:
+-    pass
++
 ```
 
-## Contextlib suppress
+### Import `suppress` directly
 
-Rewrites `import contextlib` plus `contextlib.suppress(...)` to a direct import.
+The import and the call change together.
 
-```python
-from contextlib import suppress
+```diff
+-import contextlib
++from contextlib import suppress
 
-with suppress(ValueError):
-    pass
+-with contextlib.suppress(OSError):
++with suppress(OSError):
+     close()
 ```
 
-## Type annotations
+## Types and dispatch
 
-Replaces legacy `typing` names with built-in equivalents.
+### Modernize type annotations
 
-| Before | After |
-| --- | --- |
-| `Optional[X]` | `X \| None` |
-| `Union[X, Y]` | `X \| Y` |
-| `List[X]` | `list[X]` |
-| `Dict[X, Y]` | `dict[X, Y]` |
-| `Tuple[X, ...]` | `tuple[X, ...]` |
-| `Set[X]` | `set[X]` |
-| `FrozenSet[X]` | `frozenset[X]` |
-| `Type[X]` | `type[X]` |
+Use built-in containers and union syntax. Ruff can remove unused `typing` imports in the next pass.
 
-## If and elif to match
-
-Converts chains of three or more `if`/`elif` branches that compare one variable into `match`/`case`, with the final `else` as `case _`.
-
-## Isinstance chain
-
-Converts chains of three or more `isinstance` checks on one variable into `match`/`case`.
-
-```python
-match value:
-    case int:
-        print("int")
-    case str:
-        print("str")
-    case _:
-        print("other")
+```diff
+-items: List[str] = []
+-limit: Optional[int] = None
++items: list[str] = []
++limit: int | None = None
 ```
 
-## Unused imports
+### Match a single value
 
-Removes unused imports and unused variables with autoflake.
+A chain of at least three equality checks on the same name can become a `match` statement.
 
-## Import order
-
-Sorts imports with isort using the `black` profile.
-
-## Mutable defaults
-
-Replaces a list, dict or set default with `None` and adds the fallback at the top of the function.
-
-```python
-def add(item: str, items: list[str] | None = None) -> list[str]:
-    items = items or []
-    items.append(item)
-    return items
+```diff
+-if mode == "read":
+-    read()
+-elif mode == "write":
+-    write()
+-elif mode == "close":
+-    close()
++match mode:
++    case 'read':
++        read()
++
++    case 'write':
++        write()
++
++    case 'close':
++        close()
++
 ```
 
-## Modernise syntax
+## Worked example
 
-Runs pyupgrade for Python 3.11 and newer, for example `super(Class, self)` to `super()` and `%` or `.format()` to f-strings where the change is safe.
-
-## Usage
-
-### CLI
+Run this from the repository root. It creates a temporary `counter.py`, applies only the built-in codemods and reports the findings after each pass. The temporary directory is removed when the script finishes.
 
 ```sh
-# Apply the CLI pipeline in place
-PYTHONPATH=. python -m cli fix path/to/file.py
+PYTHONPATH=. python - <<'PY'
+from pathlib import Path
+from tempfile import TemporaryDirectory
+from textwrap import dedent
 
-# Report only, no write
-PYTHONPATH=. python -m cli lint path/to/file.py
+from cli.codemods import Codemods
+from cli.validator import PythonProValidator
+
+source = dedent("""\
+    class Counter:
+        def __init__(self, value: int):
+            self.value = value
+
+        def read(self) -> int:
+            return self.value
+""")
+with TemporaryDirectory() as folder:
+    sample = Path(folder) / "counter.py"
+    sample.write_text(source, encoding="utf-8")
+    for stage in ("Original", "First pass", "Second pass"):
+        if stage != "Original":
+            print(Codemods.apply(sample))
+        issues = PythonProValidator.validate(sample).issues
+        print(stage, len(issues), [issue.rule for issue in issues])
+PY
 ```
 
-### MCP
+The [measured result](Home#measured-fixes-on-a-sample-file) counts one error and five warnings initially. The first pass makes five edits. Four resolve findings. The fifth adds a future import that the validator didn’t require. The two remaining warnings ask for docstrings on `Counter` and `read`.
+
+## Try it on a copy
+
+From the [activated checkout](Installation#local-checks-and-automatic-fixes), use a temporary copy to inspect the full pipeline. Set `source_file` to your file first.
+
+```sh
+source_file=cli/models.py
+workdir=$(mktemp -d) && cp "$source_file" "$workdir/" && (
+  target="$workdir/$(basename "$source_file")"
+  PYTHONPATH=. python -m cli fix "$target"
+  diff -u "$source_file" "$target"
+)
+```
+
+`diff` exits with status 1 when it finds changes. The CLI can also return 1 if issues remain after the fixes.
+
+For MCP, `fix_file` applies the fix pipeline. `auto_refactor` uses a [separate set of transforms](https://github.com/venvk/python-pro/blob/main/cli/codemods.py). Request a preview with these arguments.
 
 ```json
-{
-  "tool": "auto_refactor",
-  "arguments": {
-    "file_path": "path/to/file.py",
-    "dry_run": true
-  }
-}
-```
-
-### Programmatically
-
-```python
-from cli.codemods import CodemodEngine
-
-result = CodemodEngine.apply_all("file.py", dry_run=True)
-print(result.diff)
+{"file_path": "path/to/file.py", "dry_run": true}
 ```

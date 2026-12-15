@@ -1,35 +1,57 @@
-<img src="assets/banner.png" alt="Python Pro" width="100%">
+![python-pro](assets/banner.png)
 
-# python-pro
+[Quick start](https://github.com/venvk/python-pro#quick-start) · [Installation](Installation) · [Savings](#estimated-tokens-per-edit) · [Codemods](Codemods) · [Python rules](https://github.com/venvk/python-pro/blob/main/skills/python-pro/SKILL.md)
 
-Python Pro fixes Python files locally and reports what is left. The checks and fixes are deterministic and run without a model call. It works as a Claude Code plugin, an MCP server and a command-line tool.
+## Choose a workflow
 
-Current release: **0.0.1**.
+| I want to… | Start here | What happens to my files? |
+| --- | --- | --- |
+| Review a pull request | [Python Pro Review](https://claude.ai/customize/plugins/id/38a94e69-bcf4-4985-b465-79e6d8df2146%40anthropic-plugin-directory?via=directory) | The review command reports findings without editing files. |
+| Ask my editor to check Python | [Connect the MCP server](Installation#connect-an-mcp-client) | `lint_file` reports issues. `fix_file` applies changes. |
+| Run checks from the terminal | [Install the CLI](Installation#local-checks-and-automatic-fixes) | `check` verifies syntax. `lint` runs linters. `fix` writes to disk. |
+| Fix files after Claude Code edits | [Configure the hook](Installation#edit-hook-settings) | The post-edit hook updates the edited Python file in place. |
 
-## Architecture
+## Estimated tokens per edit
 
-<img src="assets/architecture.svg" alt="How the CLI, the edit hooks and the MCP server share one pipeline" width="100%">
+For a 1,000-line file, the [example in the README](https://github.com/venvk/python-pro#estimated-token-savings) assumes 12,000 tokens for a full read and rewrite. It budgets 4,000 tokens when local tools handle routine edits and the agent reads the remaining findings. That saves an estimated **8,000 tokens per edit**.
 
-The CLI, the Claude Code hooks and the MCP server send the same request to one pipeline. It reads the file, runs the linters, applies syntax-safe codemods, re-checks the result and only then writes.
+![Estimated token use falls from 5,500 to 2,550 for 300 lines, 12,000 to 4,000 for 1,000 lines and 25,000 to 8,000 for 3,000 lines.](assets/token-savings.svg)
 
-## What is included
+These estimates apply to the local fix workflow. We haven’t measured token usage in paired model sessions. An agent that already reads small diffs may save much less.
 
-- **Linting and fixing** - eight linters and formatters, including Ruff, mypy, Pyright and Black, behind one pipeline shared by the CLI, the MCP server and the edit hooks.
-- **Codemods** - deterministic AST edits such as unused imports, import order, bare `except`, `try/except/pass`, mutable defaults and type annotations. See [Codemods](https://github.com/venvk/python-pro/wiki/Codemods).
-- **Edit hooks** - the plugin checks and fixes Python files around `Write` and `Edit`, and can run a pre-commit wrapper.
-- **Skill** - `python-pro` carries the coding standard and is selected for Python work.
-- **MCP server** - 50 tools for lint, validation, refactoring, dependency graphs and runtime probing. See [MCP tools](https://github.com/venvk/python-pro/wiki/MCP-tools).
-- **Language server** - diagnostics for editors that speak LSP.
-- **Python Pro Review** - a separate read-only plugin with the `/review` command and six agents for correctness, typing, async code, API contracts, refactoring and tests.
+## Monthly savings
 
-## Documentation
+Each line represents a separate workload of 10 edits per workday for 20 days. Pick the file size closest to your usual edit.
 
-- [Installation](https://github.com/venvk/python-pro/wiki/Installation) covers the plugin, the MCP server, settings and the Git hook.
-- [Codemods](https://github.com/venvk/python-pro/wiki/Codemods) shows how automatic fixes change Python code.
-- [MCP tools](https://github.com/venvk/python-pro/wiki/MCP-tools) lists every tool the server exposes.
-- [Python rules](https://github.com/venvk/python-pro/blob/main/skills/python-pro/SKILL.md) describes the coding standard.
-- [README](https://github.com/venvk/python-pro#readme) has the per-client install commands.
+![Estimated savings after 200 edits. 590,000 tokens for 300-line files, 1.6 million for 1,000 lines and 3.4 million for 3,000 lines.](assets/monthly-savings.svg)
 
-## MCP server
+| File size | Saved per edit | Share saved | Saved in 200 edits |
+| ---: | ---: | ---: | ---: |
+| 300 lines | 2,950 | 54% | 590,000 |
+| 1,000 lines | 8,000 | 67% | 1,600,000 |
+| 3,000 lines | 17,000 | 68% | 3,400,000 |
 
-Desktop clients that install MCPB files can use `python-pro.mcpb` from the [latest release](https://github.com/venvk/python-pro/releases/latest). Other clients start the server over stdio with `uvx --from git+https://github.com/venvk/python-pro@v0.0.1 python-pro`, or with `scripts/run-mcp.sh` from a checkout. The server needs Python 3.11 or newer.
+Multiply the per-edit figure by the number of edits that usually require a full rewrite. For example, 50 such edits on 1,000-line files would save about **400,000 tokens**. Billing depends on the model and the mix of input, cached and output tokens.
+
+## Measured fixes on a sample file
+
+One pass of `Codemods.apply` resolved four of six findings on [a small Python class](Codemods#worked-example). The validator still flagged two missing docstrings. A second pass made no changes.
+
+![Six validator findings before codemods and two after. The two remaining warnings concern docstrings.](assets/local-fixes.svg)
+
+## What happens during a fix?
+
+```mermaid
+flowchart TD
+    A[CLI fix or MCP fix_file] --> B{Unchanged clean file?}
+    B -->|Cache hit| C[Return cached clean status]
+    B -->|Miss or bypass| D{Valid syntax?}
+    D -->|No| E[Report the parse error]
+    D -->|Yes| F[Apply codemods]
+    F --> G[Ruff fix] --> H[Black] --> I[Second codemod pass]
+    I --> J[Run checks] --> K{Issues left?}
+    K -->|Yes| L[Report remaining issues]
+    K -->|No| M[Cache the clean file when enabled]
+```
+
+The [codemod examples](Codemods) show which lines change. After changing your linter configuration, set `PYTHON_PRO_NO_CACHE=1` to force a fresh check.
