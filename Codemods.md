@@ -1,127 +1,62 @@
 # Codemods
 
-## Overview
+Codemods are deterministic AST edits. Each one is applied only when the result still parses, and running it twice changes nothing.
 
-The plugin contains **10 codemods** — deterministic AST transformations that fix code without AI involvement. Each codemod is idempotent: re-running changes nothing.
+Two entry points apply different sets:
 
----
+- `python -m cli fix` and the edit hooks call `Codemods.apply`: shebang, path comment, future annotations, `__slots__`, `-> None` on `__init__`, bare `except`, `try/except/pass`, `contextlib.suppress`, type annotations and `if/elif` to `match/case`.
+- The MCP `auto_refactor` tool calls `CodemodEngine.apply_all`: unused imports, import order, future annotations, `__slots__`, bare `except`, `isinstance` chains, `try/except/pass`, mutable defaults and pyupgrade.
 
-## 1. Shebang
+`__slots__` insertion runs only with `PYTHON_PRO_ADD_SLOTS=1`, and dataclasses, classes with decorators, bases or keywords, and nested classes are skipped.
 
-**What it does:** Inserts `#!/usr/bin/env python3` at the top of the file.
+## Shebang
 
-**Before:**
-```python
-x: int = 1
-```
+Adds `#!/usr/bin/env python3` when the file does not start with `#!`.
 
-**After:**
-```python
-#!/usr/bin/env python3
-x: int = 1
-```
+## Path comment
 
----
+Adds `# <file name>` after the shebang when the first lines do not already name the file.
 
-## 2. Path Comment
-
-**What it does:** Inserts `# filename.py` after the shebang.
-
-**Before:**
-```python
-#!/usr/bin/env python3
-x: int = 1
-```
-
-**After:**
 ```python
 #!/usr/bin/env python3
 # m.py
-x: int = 1
 ```
 
----
+## Future annotations
 
-## 3. Future Annotations
+Inserts `from __future__ import annotations` after the shebang, encoding line and module docstring when the import is missing.
 
-**What it does:** Inserts `from __future__ import annotations` for PEP 604 types.
-
-**Before:**
 ```python
-#!/usr/bin/env python3
-# m.py
-def greet(name: str) -> str:
+def greet(name: str | None) -> str:
     return f"Hello, {name}"
 ```
 
-**After:**
-```python
-#!/usr/bin/env python3
-from __future__ import annotations
+## Slots
 
-# m.py
-def greet(name: str) -> str:
-    return f"Hello, {name}"
-```
+Computes `__slots__` from the attributes a class assigns to `self` and inserts it at the top of the class body.
 
----
-
-## 4. Add Slots
-
-**What it does:** Computes `__slots__` from `self.x` in the class and inserts it.
-
-**Before:**
-```python
-class User:
-    def __init__(self):
-        self.name = ""
-        self.age = 0
-```
-
-**After:**
 ```python
 class User:
     __slots__: tuple[str, ...] = ('name', 'age')
-    def __init__(self):
+
+    def __init__(self) -> None:
         self.name = ""
         self.age = 0
 ```
 
----
+## Return None
 
-## 5. Add Return None
+Adds `-> None` to `__init__` methods without a return annotation.
 
-**What it does:** Adds `-> None` to `__init__` methods missing a return annotation.
-
-**Before:**
 ```python
-class Box:
-    def __init__(self):
-        self.x = 1
+def __init__(self) -> None:
+    self.x = 1
 ```
 
-**After:**
-```python
-class Box:
-    def __init__(self) -> None:
-        self.x = 1
-```
+## Bare except
 
----
+Replaces `except:` with `except Exception:`.
 
-## 6. Replace Bare Except
-
-**What it does:** Replaces `except:` with `except Exception:`.
-
-**Before:**
-```python
-try:
-    risky()
-except:
-    pass
-```
-
-**After:**
 ```python
 try:
     risky()
@@ -129,21 +64,10 @@ except Exception:
     pass
 ```
 
----
+## Try, except and pass
 
-## 7. Suppress Try/Except/Pass
+Replaces a handler that only passes with `contextlib.suppress`.
 
-**What it does:** Replaces `try/except/pass` with `contextlib.suppress()`.
-
-**Before:**
-```python
-try:
-    risky()
-except ValueError:
-    pass
-```
-
-**After:**
 ```python
 from contextlib import suppress
 
@@ -151,21 +75,10 @@ with suppress(ValueError):
     risky()
 ```
 
----
+## Contextlib suppress
 
-## 8. Rewrite Contextlib Suppress
+Rewrites `import contextlib` plus `contextlib.suppress(...)` to a direct import.
 
-**What it does:** Rewrites `import contextlib` + `contextlib.suppress(...)` to direct import.
-
-**Before:**
-```python
-import contextlib
-
-with contextlib.suppress(ValueError):
-    pass
-```
-
-**After:**
 ```python
 from contextlib import suppress
 
@@ -173,14 +86,12 @@ with suppress(ValueError):
     pass
 ```
 
----
+## Type annotations
 
-## 9. Modernize Type Annotations
-
-**What it does:** Replaces legacy `typing` types with built-in equivalents.
+Replaces legacy `typing` names with built-in equivalents.
 
 | Before | After |
-|--------|-------|
+| --- | --- |
 | `Optional[X]` | `X \| None` |
 | `Union[X, Y]` | `X \| Y` |
 | `List[X]` | `list[X]` |
@@ -190,69 +101,61 @@ with suppress(ValueError):
 | `FrozenSet[X]` | `frozenset[X]` |
 | `Type[X]` | `type[X]` |
 
-**Before:**
-```python
-from typing import Optional, List, Dict
+## If and elif to match
 
-def process(data: Optional[str] = None) -> List[str]:
-    items: Dict[str, int] = {}
-    return []
+Converts chains of three or more `if`/`elif` branches that compare one variable into `match`/`case`, with the final `else` as `case _`.
+
+## Isinstance chain
+
+Converts chains of three or more `isinstance` checks on one variable into `match`/`case`.
+
+```python
+match value:
+    case int:
+        print("int")
+    case str:
+        print("str")
+    case _:
+        print("other")
 ```
 
-**After:**
+## Unused imports
+
+Removes unused imports and unused variables with autoflake.
+
+## Import order
+
+Sorts imports with isort using the `black` profile.
+
+## Mutable defaults
+
+Replaces a list, dict or set default with `None` and adds the fallback at the top of the function.
+
 ```python
-def process(data: str | None = None) -> list[str]:
-    items: dict[str, int] = {}
-    return []
+def add(item: str, items: list[str] | None = None) -> list[str]:
+    items = items or []
+    items.append(item)
+    return items
 ```
 
----
+## Modernise syntax
 
-## 10. Convert If/Elif to Match/Case
-
-**What it does:** Converts `if/elif` chains (3+ branches) comparing a single variable to `match/case`.
-
-**Before:**
-```python
-def get_color(code: int) -> str:
-    if code == 1:
-        return "red"
-    elif code == 2:
-        return "green"
-    elif code == 3:
-        return "blue"
-    else:
-        return "unknown"
-```
-
-**After:**
-```python
-def get_color(code: int) -> str:
-    match code:
-        case 1:
-            return "red"
-        case 2:
-            return "green"
-        case 3:
-            return "blue"
-        case _:
-            return "unknown"
-```
-
----
+Runs pyupgrade for Python 3.11 and newer, for example `super(Class, self)` to `super()` and `%` or `.format()` to f-strings where the change is safe.
 
 ## Usage
 
-### Via CLI
-```bash
-# Auto-fix file (all codemods)
-PYTHONPATH=. python3 -m cli fix path/to/file.py
+### CLI
 
-# Validate only (no write)
-PYTHONPATH=. python3 -m cli lint path/to/file.py
+```sh
+# Apply the CLI pipeline in place
+PYTHONPATH=. python -m cli fix path/to/file.py
+
+# Report only, no write
+PYTHONPATH=. python -m cli lint path/to/file.py
 ```
 
-### Via MCP
+### MCP
+
 ```json
 {
   "tool": "auto_refactor",
@@ -264,28 +167,10 @@ PYTHONPATH=. python3 -m cli lint path/to/file.py
 ```
 
 ### Programmatically
+
 ```python
-from pathlib import Path
-from cli.codemods import Codemods
+from cli.codemods import CodemodEngine
 
-# Apply all codemods
-changes = Codemods.apply(Path("file.py"))
-print(changes)  # ['shebang', 'future_annotations', 'added __slots__ to User']
+result = CodemodEngine.apply_all("file.py", dry_run=True)
+print(result.diff)
 ```
-
----
-
-## Execution Order
-
-Codemods run in a specific sequence:
-
-1. `_add_shebang` — add shebang
-2. `_add_path_comment` — add path comment
-3. `add_future_annotations` — add `from __future__ import annotations`
-4. `add_slots` — add `__slots__` to classes
-5. `_add_return_none` — add `-> None` to `__init__`
-6. `replace_bare_except` — replace `except:` with `except Exception:`
-7. `suppress_try_except_pass` — replace `try/except/pass` with `suppress`
-8. `_rewrite_contextlib_suppress` — rewrite `contextlib.suppress`
-9. `modernize_type_annotations` — modernize type annotations
-10. `convert_ifelif_to_matchcase` — convert `if/elif` to `match/case`
