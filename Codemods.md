@@ -1,5 +1,7 @@
 # Codemods
 
+<img src="assets/codemods.svg" alt="Codemods.apply and CodemodEngine.apply_all" width="100%">
+
 Codemods are deterministic AST edits. Each one is applied only when the result still parses, and running it twice changes nothing.
 
 Two entry points apply different sets:

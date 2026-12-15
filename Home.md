@@ -1,8 +1,16 @@
+<img src="assets/banner.png" alt="Python Pro" width="100%">
+
 # python-pro
 
 Python Pro fixes Python files locally and reports what is left. The checks and fixes are deterministic and run without a model call. It works as a Claude Code plugin, an MCP server and a command-line tool.
 
 Current release: **0.0.1**.
+
+## Architecture
+
+<img src="assets/architecture.svg" alt="How the CLI, the edit hooks and the MCP server share one pipeline" width="100%">
+
+The CLI, the Claude Code hooks and the MCP server send the same request to one pipeline. It reads the file, runs the linters, applies syntax-safe codemods, re-checks the result and only then writes.
 
 ## What is included
 
