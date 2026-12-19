@@ -1,65 +1,96 @@
-[Home](Home) / Installation · [Codemods](Codemods)
+[Home](Home) / Installation · [Rules](Rules) · [Codemods](Codemods) · [Troubleshooting](Troubleshooting)
 
 # Installation
 
 ```mermaid
 flowchart TD
-    A{What do you need?} -->|Review a diff| B[Add Python Pro Review]
-    A -->|Call tools from an editor| C[Connect the MCP server]
-    A -->|Run local checks| D[Set up the Python CLI]
-    D -->|Fix after edits| E[Load the full Claude Code plugin]
+    A{What do you use?} -->|Claude Code| B[Install the plugin]
+    A -->|Cursor, Codex, VS Code or another agent| C[Connect the MCP server]
+    A -->|Only reviews| D[Add Python Pro Review]
+    A -->|A terminal or CI| E[Use the command line]
 ```
 
-## Review in Claude
+## Claude Code plugin
 
-Open [Python Pro Review](https://claude.ai/customize/plugins/id/38a94e69-bcf4-4985-b465-79e6d8df2146%40anthropic-plugin-directory?via=directory) and select **Add**. Start Claude Code 2.1.273 or later with the same account. Check `claude plugin list` for `python-pro-review@synced`. Try asking Claude to review a diff for a case where a valid `0` gets replaced by a default.
+You need macOS, Linux or WSL, and either [uv](https://docs.astral.sh/uv/getting-started/installation/) or Python 3.11+.
 
-## Connect an MCP client
+```sh
+claude plugin install python-pro --marketplace venvk/python-pro
+```
 
-Pick your client in [Quick start](https://github.com/venvk/python-pro#quick-start). After restarting it, check that `python-pro` appears in the tool list. Ask it to run `lint_file` on an existing Python file for a read-only check.
+Restart Claude Code. The first start says that the tools are being installed in the background. They go into the
+plugin's data folder, which survives updates. Later versions reinstall them only when their list changes.
 
-| Client | Where to connect |
+```mermaid
+sequenceDiagram
+    participant You
+    participant CC as Claude Code
+    participant PP as Python Pro
+    You->>CC: Start for the first time
+    CC->>PP: Session start
+    PP-->>CC: Installing tools in the background
+    Note over PP: Hooks stay silent
+    PP->>PP: Tools are ready
+    You->>CC: Change a Python file
+    CC->>PP: Check the edit
+    PP-->>CC: Short report, or nothing if the file is clean
+```
+
+Check the result:
+
+1. `/mcp` lists `python-pro` as connected. If it timed out during the first install, reconnect it there.
+2. Ask Claude to "validate this file with python-pro" on any Python file.
+
+To run a local checkout, start Claude Code in your project with `claude --plugin-dir /absolute/path/to/python-pro`.
+
+## Python Pro Review
+
+Open [Python Pro Review](https://claude.ai/customize/plugins/id/ed2e35c4-3ec6-44b4-ade2-8c13a9a7959f%40anthropic-plugin-directory?via=directory) and select **Add**. It contains only instructions: no hooks, tools or servers. Then run
+`/python-pro-review:review` on your current changes.
+
+## Other MCP clients
+
+Pick your client in the [README](https://github.com/venvk/python-pro#any-mcp-client), run the command and restart the client. Then check
+that `python-pro` appears in its tool list. Ask for `lint_file` on an existing file for a read-only test.
+
+| Client | Note |
 | --- | --- |
-| Claude Code, Codex, Gemini CLI and other agents | [Terminal commands](https://github.com/venvk/python-pro#terminal-clients) |
-| Cursor, Windsurf, VS Code and Zed | [Editor commands](https://github.com/venvk/python-pro#editors-and-ides) |
-| JetBrains with Junie | Expand the Junie section under [Editors and IDEs](https://github.com/venvk/python-pro#editors-and-ides). The default configuration is `~/.junie/mcp/mcp.json`. |
-| Claude Desktop with UV extension support | Open the [MCP bundle](https://github.com/venvk/python-pro/releases/latest/download/python-pro.mcpb). |
-| Another local stdio client | [Set the command and arguments](https://github.com/venvk/python-pro#other-editors). |
+| Claude Desktop | Open the [desktop extension](https://github.com/venvk/python-pro/releases/latest/download/python-pro.mcpb). |
+| Zed | Run the command in the project root. It writes `.zed/settings.json`. |
+| VS Code and Cline | They keep separate settings. Choose the one where you use the agent. |
+| Junie | Shares `~/.junie/mcp/mcp.json` between JetBrains IDEs and the CLI. |
 
-For Zed, run the command from the project root and check the `context_servers` entry in `.zed/settings.json`. VS Code and its Cline extension have separate settings. Choose the one where you use the agent.
-
-## Local checks and automatic fixes
-
-Use Python 3.11 or newer. On macOS or Linux, clone the repository and check a file.
+## Command line
 
 ```sh
 git clone https://github.com/venvk/python-pro.git
 cd python-pro
-python3 -m venv .venv
-source .venv/bin/activate
-python -m pip install -r requirements.txt
-PYTHONPATH=. python -m cli check cli/models.py
+scripts/run-cli.sh cli check cli/models.py
 ```
 
-Expect `cli/models.py: syntax OK`. For a local
-Claude Code session, run `claude --plugin-dir "$PWD"` from this directory.
-To work in another project, launch Claude there with the absolute path to this
-checkout as `--plugin-dir`. The plugin loads its hooks, MCP and LSP configuration.
-Copying the skill alone provides writing guidance only.
+Expect `cli/models.py: syntax OK`. The first run installs the tools.
 
-## Edit hook settings
-
-The post-edit hook applies fixes in place. The default checks use Ruff and the
-internal scanners. Run `PYTHONPATH=. python -m cli lint cli/models.py --linters ruff,mypy`
-to check a file with both tools.
-
-Set these variables before starting the editor or CLI process that needs them.
-
-| Setting | Effect |
+| Command | Effect |
 | --- | --- |
-| `PYTHON_PRO_NO_CACHE=1` | Recheck clean files after changing tool settings. |
-| `PYTHON_PRO_UNSAFE_FIXES=0` | Disable Ruff's unsafe fixes while keeping other edits. |
-| `PYTHON_PRO_RUN_ON_EDIT=1` | Execute the edited script, including top-level code. Off by default. |
+| `scripts/run-cli.sh cli lint app.py --linters ruff,mypy` | Run chosen linters. Add `--json` for machines. |
+| `scripts/run-cli.sh cli fix app.py` | Fix the file in place, then report what is left. |
+| `scripts/run-cli.sh cli.validator src` | Check only the Python Pro rules, for a file or directory. |
+
+Exit status 1 means that issues remain.
+
+## Settings
+
+Set these before you start the editor or agent. All are off by default.
+
+| Variable | Effect |
+| --- | --- |
+| `PYTHON_PRO_ADD_SLOTS=1` | Insert `__slots__` instead of reporting that it is missing. |
+| `PYTHON_PRO_UNSAFE_FIXES=1` | Allow Ruff fixes that may change behavior. |
+| `PYTHON_PRO_RUN_ON_EDIT=1` | Run the edited script after each edit, including top-level code. |
+| `PYTHON_PRO_NO_CACHE=1` | Check unchanged clean files again, for example after changing linter settings. |
+
+Your own Ruff settings apply if the project has `ruff.toml` or a `[tool.ruff]` section. Otherwise the plugin's
+[defaults](https://github.com/venvk/python-pro/blob/main/cli/ruff_defaults.toml) do.
 
 ## Optional Git pre-commit hook
 
@@ -70,7 +101,7 @@ Keep any existing hook steps and propagate failures.
 ```sh
 #!/bin/sh
 plugin_root="/absolute/path/to/python-pro"
-"$plugin_root/.venv/bin/python" "$plugin_root/hooks/pre_commit.py" || exit 1
+"$plugin_root/scripts/run-cli.sh" hooks.pre_commit || exit 1
 ```
 
 The script selects staged Python paths and reads the working files. If a file is

@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="840" height="490" viewBox="0 0 840 490" role="img" aria-labelledby="title desc" font-family="-apple-system,BlinkMacSystemFont,Segoe UI,sans-serif">
+<title id="title">What the agent reads after an edit</title><desc id="desc">csv 16,776 against 1,062 characters, configparser 56,202 against 1,275, argparse 100,283 against 1,589.</desc>
+<rect width="840" height="490" rx="18" fill="#101927"/>
+<text x="32" y="40" font-size="23" font-weight="650" fill="#f1f5fa">What the agent reads after an edit</text>
+<text x="32" y="66" font-size="15" fill="#b9c8dc">Characters in the file and in the Python Pro report on it.</text>
+<text x="32" y="104" font-size="17" font-weight="650" fill="#f1f5fa">csv, 119 findings</text>
+<text x="32" y="145" font-size="16" fill="#b9c8dc">Whole file</text><rect x="240" y="124" width="460" height="30" rx="6" fill="#91aaff"/><text x="712" y="145" font-size="16" font-weight="650" fill="#f1f5fa">16,776</text>
+<text x="32" y="187" font-size="16" fill="#b9c8dc">Report</text><rect x="240" y="166" width="29" height="30" rx="6" fill="#52e0be"/><text x="281" y="187" font-size="16" font-weight="650" fill="#f1f5fa">1,062</text>
+<text x="32" y="234" font-size="17" font-weight="650" fill="#f1f5fa">configparser, 266 findings</text>
+<text x="32" y="275" font-size="16" fill="#b9c8dc">Whole file</text><rect x="240" y="254" width="460" height="30" rx="6" fill="#91aaff"/><text x="712" y="275" font-size="16" font-weight="650" fill="#f1f5fa">56,202</text>
+<text x="32" y="317" font-size="16" fill="#b9c8dc">Report</text><rect x="240" y="296" width="10" height="30" rx="6" fill="#52e0be"/><text x="262" y="317" font-size="16" font-weight="650" fill="#f1f5fa">1,275</text>
+<text x="32" y="364" font-size="17" font-weight="650" fill="#f1f5fa">argparse, 451 findings</text>
+<text x="32" y="405" font-size="16" fill="#b9c8dc">Whole file</text><rect x="240" y="384" width="460" height="30" rx="6" fill="#91aaff"/><text x="712" y="405" font-size="16" font-weight="650" fill="#f1f5fa">100,283</text>
+<text x="32" y="447" font-size="16" fill="#b9c8dc">Report</text><rect x="240" y="426" width="7" height="30" rx="6" fill="#52e0be"/><text x="259" y="447" font-size="16" font-weight="650" fill="#f1f5fa">1,589</text>
+</svg>

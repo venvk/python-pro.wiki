@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="840" height="202" viewBox="0 0 840 202" role="img" aria-labelledby="title desc" font-family="-apple-system,BlinkMacSystemFont,Segoe UI,sans-serif">
+<title id="title">Memory per object with and without slots</title><desc id="desc">104 bytes without slots, 64 bytes with slots.</desc>
+<rect width="840" height="202" rx="18" fill="#101927"/>
+<text x="32" y="40" font-size="23" font-weight="650" fill="#f1f5fa">Memory per object with and without slots</text>
+<text x="32" y="66" font-size="15" fill="#b9c8dc">Dataclass with three int fields, 100,000 objects, Python 3.11, tracemalloc. Shorter is better.</text>
+<text x="32" y="117" font-size="16" fill="#b9c8dc">@dataclass</text><rect x="240" y="96" width="460" height="30" rx="6" fill="#91aaff"/><text x="712" y="117" font-size="16" font-weight="650" fill="#f1f5fa">104 bytes</text>
+<text x="32" y="159" font-size="16" fill="#b9c8dc">@dataclass(slots=True)</text><rect x="240" y="138" width="283" height="30" rx="6" fill="#52e0be"/><text x="535" y="159" font-size="16" font-weight="650" fill="#f1f5fa">64 bytes</text>
+</svg>

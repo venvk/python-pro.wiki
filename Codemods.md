@@ -1,4 +1,4 @@
-[Home](Home) / Codemods · [Installation](Installation)
+[Home](Home) / Codemods · [Installation](Installation) · [Rules](Rules) · [Troubleshooting](Troubleshooting)
 
 # Codemods
 
@@ -25,7 +25,7 @@ The first three steps add a Python interpreter line, the file name and postponed
 
 ### Declare instance attributes
 
-For a class with at least two methods, the pass collects assignments to `self` in `__init__`. It skips dataclasses and classes that already define `__slots__`. Check for attributes assigned outside the constructor before accepting this change.
+This step is off by default. Set `PYTHON_PRO_ADD_SLOTS=1` to enable it. For a class with at least two methods, the pass collects assignments to `self` in `__init__`. It skips dataclasses and classes that already define `__slots__`. Check for attributes assigned outside the constructor before accepting this change.
 
 ```diff
  class Point:
@@ -127,10 +127,10 @@ A chain of at least three equality checks on the same name can become a `match` 
 
 ## Worked example
 
-Run this from the repository root. It creates a temporary `counter.py`, applies only the built-in codemods and reports the findings after each pass. The temporary directory is removed when the script finishes.
+Run this from the repository root with a `.venv` that contains `requirements.txt`. It creates a temporary `counter.py`, applies only the built-in codemods and reports the findings after each pass. The temporary directory is removed when the script finishes.
 
 ```sh
-PYTHONPATH=. python - <<'PY'
+PYTHON_PRO_ADD_SLOTS=1 PYTHONPATH=. .venv/bin/python - <<'PY'
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from textwrap import dedent
@@ -157,17 +157,17 @@ with TemporaryDirectory() as folder:
 PY
 ```
 
-The [measured result](Home#measured-fixes-on-a-sample-file) counts one error and five warnings initially. The first pass makes five edits. Four resolve findings. The fifth adds a future import that the validator didn’t require. The two remaining warnings ask for docstrings on `Counter` and `read`.
+The [measured result](Home#measured-fixes-on-a-sample-file) counts three errors and three warnings initially. The first pass makes five edits. Four resolve findings. The fifth adds a future import that the validator didn’t require. The two remaining warnings ask for docstrings on `Counter` and `read`.
 
 ## Try it on a copy
 
-From the [activated checkout](Installation#local-checks-and-automatic-fixes), use a temporary copy to inspect the full pipeline. Set `source_file` to your file first.
+From a [checkout](Installation#command-line), use a temporary copy to inspect the full pipeline. Set `source_file` to your file first.
 
 ```sh
 source_file=cli/models.py
 workdir=$(mktemp -d) && cp "$source_file" "$workdir/" && (
   target="$workdir/$(basename "$source_file")"
-  PYTHONPATH=. python -m cli fix "$target"
+  scripts/run-cli.sh cli fix "$target"
   diff -u "$source_file" "$target"
 )
 ```

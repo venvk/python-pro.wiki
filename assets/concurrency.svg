@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="840" height="486" viewBox="0 0 840 486" role="img" aria-labelledby="title desc" font-family="-apple-system,BlinkMacSystemFont,Segoe UI,sans-serif">
+<title id="title">The right model depends on the work</title><desc id="desc">Waiting: one by one 833 ms, processes 200, threads 107, asyncio 103. Computing: one by one 724 ms, threads 692, processes 239.</desc>
+<rect width="840" height="486" rx="18" fill="#101927"/>
+<text x="32" y="40" font-size="23" font-weight="650" fill="#f1f5fa">The right model depends on the work</text>
+<text x="32" y="66" font-size="15" fill="#b9c8dc">8 tasks, median of 5 runs, Python 3.11, 8 cores. Shorter is better.</text>
+<text x="32" y="104" font-size="17" font-weight="650" fill="#f1f5fa">Waiting: 8 waits of 0.1 s</text>
+<text x="32" y="145" font-size="16" fill="#b9c8dc">One by one</text><rect x="240" y="124" width="460" height="30" rx="6" fill="#91aaff"/><text x="712" y="145" font-size="16" font-weight="650" fill="#f1f5fa">833 ms</text>
+<text x="32" y="187" font-size="16" fill="#b9c8dc">Processes</text><rect x="240" y="166" width="110" height="30" rx="6" fill="#91aaff"/><text x="362" y="187" font-size="16" font-weight="650" fill="#f1f5fa">200 ms</text>
+<text x="32" y="229" font-size="16" fill="#b9c8dc">Threads</text><rect x="240" y="208" width="59" height="30" rx="6" fill="#52e0be"/><text x="311" y="229" font-size="16" font-weight="650" fill="#f1f5fa">107 ms</text>
+<text x="32" y="271" font-size="16" fill="#b9c8dc">asyncio</text><rect x="240" y="250" width="57" height="30" rx="6" fill="#52e0be"/><text x="309" y="271" font-size="16" font-weight="650" fill="#f1f5fa">103 ms</text>
+<text x="32" y="318" font-size="17" font-weight="650" fill="#f1f5fa">Computing: 8 sums in pure Python</text>
+<text x="32" y="359" font-size="16" fill="#b9c8dc">One by one</text><rect x="240" y="338" width="460" height="30" rx="6" fill="#91aaff"/><text x="712" y="359" font-size="16" font-weight="650" fill="#f1f5fa">724 ms</text>
+<text x="32" y="401" font-size="16" fill="#b9c8dc">Threads</text><rect x="240" y="380" width="440" height="30" rx="6" fill="#91aaff"/><text x="692" y="401" font-size="16" font-weight="650" fill="#f1f5fa">692 ms</text>
+<text x="32" y="443" font-size="16" fill="#b9c8dc">Processes</text><rect x="240" y="422" width="152" height="30" rx="6" fill="#52e0be"/><text x="404" y="443" font-size="16" font-weight="650" fill="#f1f5fa">239 ms</text>
+</svg>
